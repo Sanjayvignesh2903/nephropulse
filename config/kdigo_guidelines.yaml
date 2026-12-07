@@ -1,0 +1,56 @@
+# KDIGO 2024 Clinical Practice Guideline Configuration for CKD
+
+thresholds:
+  rapid_progression_slope_ml_min_yr: 5.0  # Decline > 5 mL/min/1.73m²/yr flags rapid progression
+  sustained_decline_slope_ml_min_yr: 3.0  # Moderate decline threshold
+  minimum_points_for_slope: 2             # Minimum longitudinal observations to estimate slope
+  optimal_points_for_slope: 3             # Recommended minimum points for robust regression
+
+g_stages:
+  G1:
+    name: "Normal or high"
+    min_egfr: 90.0
+    max_egfr: 999.0
+    action_note: "Kidney damage with normal or high GFR. Manage risk factors."
+  G2:
+    name: "Mildly decreased"
+    min_egfr: 60.0
+    max_egfr: 89.9
+    action_note: "Mild loss of kidney function. Estimate progression rate."
+  G3a:
+    name: "Mildly to moderately decreased"
+    min_egfr: 45.0
+    max_egfr: 59.9
+    action_note: "Evaluate and treat complications. Review medications."
+  G3b:
+    name: "Moderately to severely decreased"
+    min_egfr: 30.0
+    max_egfr: 44.9
+    action_note: "Frequent monitoring (every 3-6 mos). Adjust drug dosages."
+  G4:
+    name: "Severely decreased"
+    min_egfr: 15.0
+    max_egfr: 29.9
+    action_note: "Prepare for kidney replacement therapy (KRT). Nephrology referral."
+  G5:
+    name: "Kidney failure"
+    min_egfr: 0.0
+    max_egfr: 14.9
+    action_note: "Dialysis or kidney transplantation if uremic symptoms."
+
+a_stages:
+  A1:
+    name: "Normal to mildly increased"
+    min_uacr: 0.0
+    max_uacr: 29.9
+    unit: "mg/g"
+  A2:
+    name: "Moderately increased (microalbuminuria)"
+    min_uacr: 30.0
+    max_uacr: 300.0
+    unit: "mg/g"
+  A3:
+    name: "Severely increased (macroalbuminuria)"
+    min_uacr: 300.1
+    max_uacr: 99999.0
+    unit: "mg/g"
