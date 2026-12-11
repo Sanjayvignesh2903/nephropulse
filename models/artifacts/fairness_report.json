@@ -1,0 +1,52 @@
+{
+  "threshold": 0.35,
+  "sex_subgroups": {
+    "Female": {
+      "count": 90,
+      "positives": 12,
+      "selection_rate": 0.2111,
+      "tpr_recall": 1.0,
+      "fpr": 0.0897,
+      "roc_auc": 0.9893
+    },
+    "Male": {
+      "count": 110,
+      "positives": 17,
+      "selection_rate": 0.1545,
+      "tpr_recall": 0.6471,
+      "fpr": 0.0645,
+      "roc_auc": 0.9507
+    }
+  },
+  "age_subgroups": {
+    "under_50": {
+      "count": 85,
+      "positives": 14,
+      "selection_rate": 0.1765,
+      "tpr_recall": 0.7857,
+      "fpr": 0.0563,
+      "roc_auc": 0.9598
+    },
+    "50_to_65": {
+      "count": 47,
+      "positives": 7,
+      "selection_rate": 0.1915,
+      "tpr_recall": 0.7143,
+      "fpr": 0.1,
+      "roc_auc": 0.95
+    },
+    "over_65": {
+      "count": 68,
+      "positives": 8,
+      "selection_rate": 0.1765,
+      "tpr_recall": 0.875,
+      "fpr": 0.0833,
+      "roc_auc": 0.9854
+    }
+  },
+  "equal_opportunity_tpr_gap": {
+    "sex": 0.3529,
+    "age": 0.1607
+  },
+  "fairness_pass": false
+}

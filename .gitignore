@@ -7,5 +7,6 @@ data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 mlruns/
+mlflow.db*
 node_modules/
 .ipynb_checkpoints/

@@ -1,0 +1,219 @@
+"""XGBoost Early-Warning Risk Model & 4-Variable KFRE Benchmark Engine.
+
+Trains a regularized XGBoost classifier on leak-free longitudinal features
+(visits 1 .. N-1) to predict rapid CKD progression, benchmarks performance
+head-to-head against the clinical 4-variable KFRE baseline on the exact same
+stratified holdout split, and logs runs to MLflow.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+import numpy as np
+import pandas as pd
+import yaml
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import StratifiedKFold, train_test_split
+from xgboost import XGBClassifier
+
+from src.models.feature_pipeline import get_feature_columns
+from src.models.registry import log_mlflow_benchmark, save_model_artifacts
+
+
+def load_model_config(config_path: str = "config/model_config.yaml") -> Dict[str, Any]:
+    path = Path(config_path)
+    if not path.exists():
+        return {
+            "experiment": {"name": "nephropulse-ckd-early-warning", "tracking_uri": "sqlite:///mlflow.db", "artifact_dir": "models/artifacts"},
+            "data": {"features_path": "data/processed/patient_features.parquet", "target_column": "target_rapid_progressor", "test_size": 0.20, "cv_folds": 5, "random_state": 42},
+            "xgboost": {"n_estimators": 180, "max_depth": 4, "learning_rate": 0.05, "subsample": 0.85, "colsample_bytree": 0.85, "min_child_weight": 3, "reg_alpha": 0.5, "reg_lambda": 1.5, "eval_metric": "aucpr", "random_state": 42},
+            "thresholds": {"high_risk_prob": 0.50, "kfre_5yr_referral_cutoff": 0.03},
+        }
+    with open(path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def evaluate_predictions(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    is_early_stage: np.ndarray,
+    threshold: float = 0.50,
+) -> Dict[str, float]:
+    """Computes clinical & ML discrimination, calibration, and early-stage recall."""
+    y_pred = (y_prob >= threshold).astype(int)
+
+    roc_auc = float(roc_auc_score(y_true, y_prob)) if len(np.unique(y_true)) > 1 else 0.0
+    pr_auc = float(average_precision_score(y_true, y_prob)) if len(np.unique(y_true)) > 1 else 0.0
+    brier = float(brier_score_loss(y_true, y_prob))
+    rec = float(recall_score(y_true, y_pred, zero_division=0))
+    prec = float(precision_score(y_true, y_pred, zero_division=0))
+    f1 = float(f1_score(y_true, y_pred, zero_division=0))
+
+    # Signature NephroPulse metric: Recall on Stage 1-2 (G1/G2) Rapid Progressors
+    early_mask = (is_early_stage == 1) & (y_true == 1)
+    if early_mask.sum() > 0:
+        early_recall = float((y_pred[early_mask] == 1).mean())
+    else:
+        early_recall = 0.0
+
+    return {
+        "roc_auc": round(roc_auc, 4),
+        "pr_auc": round(pr_auc, 4),
+        "brier_score": round(brier, 4),
+        "recall": round(rec, 4),
+        "precision": round(prec, 4),
+        "f1": round(f1, 4),
+        "early_stage_recall": round(early_recall, 4),
+    }
+
+
+def train_and_benchmark(
+    features_df: Optional[pd.DataFrame] = None,
+    config_path: str = "config/model_config.yaml",
+    log_to_mlflow: bool = True,
+) -> Tuple[XGBClassifier, Dict[str, Any], pd.DataFrame]:
+    """Trains XGBoost risk model, runs 5-fold CV, and benchmarks vs 4-variable KFRE.
+
+    Returns:
+        (fitted_xgb_model, benchmark_report_dict, holdout_test_df_with_scores)
+    """
+    cfg = load_model_config(config_path)
+    data_cfg = cfg["data"]
+    xgb_cfg = dict(cfg["xgboost"])
+    exp_cfg = cfg["experiment"]
+    thresh_cfg = cfg["thresholds"]
+
+    if features_df is None:
+        features_df = pd.read_parquet(data_cfg["features_path"])
+
+    feature_cols = get_feature_columns()
+    target_col = data_cfg["target_column"]
+    seed = int(data_cfg["random_state"])
+
+    X = features_df[feature_cols].astype(float)
+    y = features_df[target_col].astype(int).to_numpy()
+
+    # Stratified train/holdout split
+    idx = np.arange(len(features_df))
+    train_idx, test_idx = train_test_split(
+        idx,
+        test_size=float(data_cfg["test_size"]),
+        stratify=y,
+        random_state=seed,
+    )
+
+    X_train, y_train = X.iloc[train_idx], y[train_idx]
+    X_test, y_test = X.iloc[test_idx], y[test_idx]
+    test_meta = features_df.iloc[test_idx].copy().reset_index(drop=True)
+
+    # Class imbalance handling
+    n_pos = max(int(y_train.sum()), 1)
+    n_neg = max(int((y_train == 0).sum()), 1)
+    scale_pos_weight = round(n_neg / n_pos, 3)
+
+    # 5-Fold Stratified Cross-Validation on training split
+    skf = StratifiedKFold(n_splits=int(data_cfg["cv_folds"]), shuffle=True, random_state=seed)
+    cv_roc_scores: List[float] = []
+    cv_pr_scores: List[float] = []
+
+    for tr_i, val_i in skf.split(X_train, y_train):
+        fold_model = XGBClassifier(**xgb_cfg, scale_pos_weight=scale_pos_weight)
+        fold_model.fit(X_train.iloc[tr_i], y_train[tr_i], verbose=False)
+        val_prob = fold_model.predict_proba(X_train.iloc[val_i])[:, 1]
+        cv_roc_scores.append(roc_auc_score(y_train[val_i], val_prob))
+        cv_pr_scores.append(average_precision_score(y_train[val_i], val_prob))
+
+    # Train final model on full training split
+    final_model = XGBClassifier(**xgb_cfg, scale_pos_weight=scale_pos_weight)
+    final_model.fit(X_train, y_train, verbose=False)
+
+    xgb_test_prob = final_model.predict_proba(X_test)[:, 1]
+    kfre_test_prob = test_meta["kfre_5yr_prob"].to_numpy()
+    is_early_stage = test_meta["latest_g_stage"].isin(["G1", "G2"]).astype(int).to_numpy()
+
+    xgb_metrics = evaluate_predictions(
+        y_true=y_test,
+        y_prob=xgb_test_prob,
+        is_early_stage=is_early_stage,
+        threshold=float(thresh_cfg["high_risk_prob"]),
+    )
+    kfre_metrics = evaluate_predictions(
+        y_true=y_test,
+        y_prob=kfre_test_prob,
+        is_early_stage=is_early_stage,
+        threshold=float(thresh_cfg["kfre_5yr_referral_cutoff"]),
+    )
+
+    test_meta["xgb_risk_prob"] = np.round(xgb_test_prob, 4)
+
+    benchmark_report: Dict[str, Any] = {
+        "cohort_size": int(len(features_df)),
+        "train_size": int(len(X_train)),
+        "test_size": int(len(X_test)),
+        "positive_prevalence": round(float(y.mean()), 4),
+        "cv_5fold_roc_auc_mean": round(float(np.mean(cv_roc_scores)), 4),
+        "cv_5fold_roc_auc_std": round(float(np.std(cv_roc_scores)), 4),
+        "cv_5fold_pr_auc_mean": round(float(np.mean(cv_pr_scores)), 4),
+        "cv_5fold_pr_auc_std": round(float(np.std(cv_pr_scores)), 4),
+        "xgboost_holdout": xgb_metrics,
+        "kfre_4var_holdout": kfre_metrics,
+        "lift_over_kfre": {
+            "roc_auc": round(xgb_metrics["roc_auc"] - kfre_metrics["roc_auc"], 4),
+            "pr_auc": round(xgb_metrics["pr_auc"] - kfre_metrics["pr_auc"], 4),
+            "early_stage_recall": round(xgb_metrics["early_stage_recall"] - kfre_metrics["early_stage_recall"], 4),
+        },
+        "feature_count": len(feature_cols),
+    }
+
+    # Import explainability here to generate fairness audit & global SHAP alongside training
+    from src.models.explainability import compute_global_feature_importance, run_fairness_audit
+
+    fairness_report = run_fairness_audit(
+        df_meta=test_meta,
+        y_true=y_test,
+        y_prob=xgb_test_prob,
+        threshold=float(thresh_cfg["high_risk_prob"]),
+    )
+    global_shap = compute_global_feature_importance(final_model, X_test, feature_cols, top_k=10)
+    benchmark_report["top_global_shap_features"] = global_shap
+
+    art_dir = save_model_artifacts(
+        model=final_model,
+        benchmark_report=benchmark_report,
+        fairness_report=fairness_report,
+        artifact_dir=exp_cfg["artifact_dir"],
+    )
+
+    if log_to_mlflow:
+        params_to_log = {**xgb_cfg, "scale_pos_weight": scale_pos_weight, "n_features": len(feature_cols)}
+        run_id = log_mlflow_benchmark(
+            model=final_model,
+            params=params_to_log,
+            xgb_metrics=xgb_metrics,
+            kfre_metrics=kfre_metrics,
+            artifact_dir=str(art_dir),
+            experiment_name=exp_cfg["name"],
+            tracking_uri=exp_cfg["tracking_uri"],
+        )
+        benchmark_report["mlflow_run_id"] = run_id
+
+    return final_model, benchmark_report, test_meta
+
+
+if __name__ == "__main__":
+    model, report, test_df = train_and_benchmark(log_to_mlflow=True)
+    print("\n=== NephroPulse Week 2 Benchmark: XGBoost vs 4-Var KFRE ===")
+    print(f"5-Fold CV ROC-AUC: {report['cv_5fold_roc_auc_mean']:.4f} +/- {report['cv_5fold_roc_auc_std']:.4f}")
+    print(f"5-Fold CV PR-AUC : {report['cv_5fold_pr_auc_mean']:.4f} +/- {report['cv_5fold_pr_auc_std']:.4f}")
+    print("\nHoldout Comparison:")
+    print(f"  4-Var KFRE -> ROC-AUC: {report['kfre_4var_holdout']['roc_auc']:.4f} | PR-AUC: {report['kfre_4var_holdout']['pr_auc']:.4f} | Early Stage (G1/G2) Recall: {report['kfre_4var_holdout']['early_stage_recall']:.4f}")
+    print(f"  XGBoost    -> ROC-AUC: {report['xgboost_holdout']['roc_auc']:.4f} | PR-AUC: {report['xgboost_holdout']['pr_auc']:.4f} | Early Stage (G1/G2) Recall: {report['xgboost_holdout']['early_stage_recall']:.4f}")
+    print(f"  MLflow Run ID: {report.get('mlflow_run_id')}")

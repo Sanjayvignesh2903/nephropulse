@@ -1,0 +1,76 @@
+{
+  "cohort_size": 1000,
+  "train_size": 800,
+  "test_size": 200,
+  "positive_prevalence": 0.143,
+  "cv_5fold_roc_auc_mean": 0.9486,
+  "cv_5fold_roc_auc_std": 0.0386,
+  "cv_5fold_pr_auc_mean": 0.8619,
+  "cv_5fold_pr_auc_std": 0.0776,
+  "xgboost_holdout": {
+    "roc_auc": 0.9605,
+    "pr_auc": 0.815,
+    "brier_score": 0.0589,
+    "recall": 0.7931,
+    "precision": 0.6389,
+    "f1": 0.7077,
+    "early_stage_recall": 0.8182
+  },
+  "kfre_4var_holdout": {
+    "roc_auc": 0.7193,
+    "pr_auc": 0.2445,
+    "brier_score": 0.1784,
+    "recall": 0.2069,
+    "precision": 0.1935,
+    "f1": 0.2,
+    "early_stage_recall": 0.0
+  },
+  "lift_over_kfre": {
+    "roc_auc": 0.2412,
+    "pr_auc": 0.5705,
+    "early_stage_recall": 0.8182
+  },
+  "feature_count": 36,
+  "top_global_shap_features": [
+    {
+      "feature": "uacr_ratio_latest_to_first",
+      "mean_abs_shap": 0.9451
+    },
+    {
+      "feature": "egfr_slope_annualized",
+      "mean_abs_shap": 0.9036
+    },
+    {
+      "feature": "egfr_volatility_std",
+      "mean_abs_shap": 0.76
+    },
+    {
+      "feature": "observation_days",
+      "mean_abs_shap": 0.6641
+    },
+    {
+      "feature": "egfr_total_change",
+      "mean_abs_shap": 0.516
+    },
+    {
+      "feature": "egfr_latest",
+      "mean_abs_shap": 0.3942
+    },
+    {
+      "feature": "active_nsaid",
+      "mean_abs_shap": 0.3704
+    },
+    {
+      "feature": "uacr_slope_annualized",
+      "mean_abs_shap": 0.3094
+    },
+    {
+      "feature": "scr_delta",
+      "mean_abs_shap": 0.289
+    },
+    {
+      "feature": "bun_latest",
+      "mean_abs_shap": 0.2519
+    }
+  ]
+}

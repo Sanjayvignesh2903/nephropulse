@@ -1,0 +1,29 @@
+# NephroPulse ML Model & Experiment Configuration
+
+experiment:
+  name: "nephropulse-ckd-early-warning"
+  tracking_uri: "sqlite:///mlflow.db"
+  artifact_dir: "models/artifacts"
+
+data:
+  features_path: "data/processed/patient_features.parquet"
+  target_column: "target_rapid_progressor"
+  test_size: 0.20
+  cv_folds: 5
+  random_state: 42
+
+xgboost:
+  n_estimators: 180
+  max_depth: 4
+  learning_rate: 0.05
+  subsample: 0.85
+  colsample_bytree: 0.85
+  min_child_weight: 3
+  reg_alpha: 0.5
+  reg_lambda: 1.5
+  eval_metric: "aucpr"
+  random_state: 42
+
+thresholds:
+  high_risk_prob: 0.35  # Screening threshold prioritizing early Stage 1-2 recall for Nurse HIL triage
+  kfre_5yr_referral_cutoff: 0.03  # 3% 5-year KFRE referral tier
