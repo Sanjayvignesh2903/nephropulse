@@ -20,17 +20,34 @@ from src.backend.database import SessionLocal, init_db
 from src.backend.services import seed_worklist_from_parquet
 
 
-FRONTEND_DIST = Path("src/frontend/dist")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FRONTEND_DIST = REPO_ROOT / "src" / "frontend" / "dist"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from src.backend.database import ClinicalActionRecord, PatientRecord
+
     init_db()
     db = SessionLocal()
     try:
         seeded = seed_worklist_from_parquet(db, limit=50)
+        total_patients = db.query(PatientRecord).count()
+        pending_actions = (
+            db.query(ClinicalActionRecord)
+            .filter(ClinicalActionRecord.status == "PENDING_REVIEW")
+            .count()
+        )
         if seeded > 0:
-            print(f"[INFO] Seeded NephroPulse clinical worklist with {seeded} patients.")
+            print(
+                f"[INFO] Seeded NephroPulse clinical worklist with {seeded} patients "
+                f"({pending_actions} pending care actions)."
+            )
+        else:
+            print(
+                f"[INFO] NephroPulse worklist ready: {total_patients} patients, "
+                f"{pending_actions} pending care actions."
+            )
         seeded_users = seed_demo_clinicians(db)
         if seeded_users > 0:
             print(f"[INFO] Seeded {seeded_users} demo clinician accounts (RN-104, DR-208).")

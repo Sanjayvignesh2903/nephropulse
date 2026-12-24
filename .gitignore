@@ -5,6 +5,9 @@ __pycache__/
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
+!data/raw/patients.parquet
+!data/raw/longitudinal_labs.parquet
+!data/raw/claims_medications.parquet
 !data/processed/.gitkeep
 mlruns/
 mlflow.db*

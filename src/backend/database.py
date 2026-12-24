@@ -14,8 +14,11 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
 def get_database_url() -> str:
-    default_db = Path("data/processed/nephropulse_hil.db")
+    default_db = REPO_ROOT / "data" / "processed" / "nephropulse_hil.db"
     default_db.parent.mkdir(parents=True, exist_ok=True)
     return os.getenv("DATABASE_URL", f"sqlite:///{default_db.as_posix()}")
 

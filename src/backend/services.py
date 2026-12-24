@@ -109,20 +109,41 @@ def upsert_triage_bundle(
     return record
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _ensure_raw_cohort_files(raw_path: Path) -> bool:
+    """Checks for required synthetic cohort parquet files; auto-generates if missing."""
+    required = ("patients.parquet", "longitudinal_labs.parquet", "claims_medications.parquet")
+    if all((raw_path / name).exists() for name in required):
+        return True
+    print(f"[INFO] Missing cohort parquet files in {raw_path}; auto-generating synthetic cohort...")
+    try:
+        from src.ingestion.synthetic_generator import generate_and_save_dataset
+
+        raw_path.mkdir(parents=True, exist_ok=True)
+        generate_and_save_dataset(output_dir=str(raw_path), n_patients=200)
+        return all((raw_path / name).exists() for name in required)
+    except Exception as exc:
+        print(f"[ERROR] Auto-bootstrap synthetic cohort generation failed: {exc}")
+        return False
+
+
 def seed_worklist_from_parquet(
     db: Session,
-    raw_dir: str = "data/raw",
+    raw_dir: str | Path | None = None,
     limit: int = 50,
 ) -> int:
     """Seeds initial patient worklist from generated cohort (only if DB is empty)."""
     if db.query(PatientRecord).count() > 0:
         return 0
 
-    raw_path = Path(raw_dir)
-    pts_file = raw_path / "patients.parquet"
-    if not pts_file.exists():
+    raw_path = Path(raw_dir) if raw_dir is not None else (REPO_ROOT / "data" / "raw")
+    if not _ensure_raw_cohort_files(raw_path):
+        print(f"[WARN] Could not seed worklist: cohort files unavailable at {raw_path}")
         return 0
 
+    pts_file = raw_path / "patients.parquet"
     pts_df = pd.read_parquet(pts_file)
     labs_df = pd.read_parquet(raw_path / "longitudinal_labs.parquet")
     meds_df = pd.read_parquet(raw_path / "claims_medications.parquet")

@@ -9,8 +9,17 @@ import joblib
 import mlflow
 
 
-def ensure_artifact_dir(artifact_dir: str = "models/artifacts") -> Path:
-    path = Path(artifact_dir)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ARTIFACT_DIR = REPO_ROOT / "models" / "artifacts"
+
+
+def _resolve_path(path_like: str | Path) -> Path:
+    p = Path(path_like)
+    return p if p.is_absolute() else (REPO_ROOT / p)
+
+
+def ensure_artifact_dir(artifact_dir: str | Path = DEFAULT_ARTIFACT_DIR) -> Path:
+    path = _resolve_path(artifact_dir)
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -43,33 +52,35 @@ _MODEL_CACHE: Dict[str, Any] = {}
 
 
 def load_trained_model(
-    model_path: str = "models/artifacts/xgboost_ckd_model.joblib",
+    model_path: str | Path = DEFAULT_ARTIFACT_DIR / "xgboost_ckd_model.joblib",
     use_cache: bool = True,
 ) -> Any:
     """Loads the persisted base XGBoost risk model (used for TreeSHAP & fallback)."""
-    if use_cache and model_path in _MODEL_CACHE:
-        return _MODEL_CACHE[model_path]
-    path = Path(model_path)
+    path = _resolve_path(model_path)
+    cache_key = str(path)
+    if use_cache and cache_key in _MODEL_CACHE:
+        return _MODEL_CACHE[cache_key]
     if not path.exists():
         raise FileNotFoundError(f"Model artifact not found at {path}. Run xgboost_risk training first.")
     loaded = joblib.load(path)
     if use_cache:
-        _MODEL_CACHE[model_path] = loaded
+        _MODEL_CACHE[cache_key] = loaded
     return loaded
 
 
 def load_calibrated_model(
-    model_path: str = "models/artifacts/calibrated_ckd_model.joblib",
+    model_path: str | Path = DEFAULT_ARTIFACT_DIR / "calibrated_ckd_model.joblib",
     use_cache: bool = True,
 ) -> Any:
     """Loads the calibrated probability model if present, falling back to base XGBoost."""
-    if use_cache and model_path in _MODEL_CACHE:
-        return _MODEL_CACHE[model_path]
-    path = Path(model_path)
+    path = _resolve_path(model_path)
+    cache_key = str(path)
+    if use_cache and cache_key in _MODEL_CACHE:
+        return _MODEL_CACHE[cache_key]
     if path.exists():
         loaded = joblib.load(path)
         if use_cache:
-            _MODEL_CACHE[model_path] = loaded
+            _MODEL_CACHE[cache_key] = loaded
         return loaded
     return load_trained_model(use_cache=use_cache)
 
