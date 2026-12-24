@@ -103,9 +103,23 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const [triageOpen, setTriageOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [offlineDismissed, setOfflineDismissed] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
+
+  useEffect(() => {
+    setMobileNavOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false)
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [mobileNavOpen])
 
   useEffect(() => {
     if (online) setOfflineDismissed(false)
@@ -304,12 +318,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Right Main Workspace */}
       <div className="flex min-w-0 flex-1 flex-col transition-all duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]">
-        {/* Mobile Header */}
+        {/* Mobile Header (tap the left icon to open slide-out navigation drawer) */}
         <header className="sticky top-0 z-40 bg-navy-brand px-3 py-2.5 text-white shadow-card sm:hidden">
           <div className="flex items-center justify-between gap-2">
-            <Link to="/">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={mobileNavOpen}
+              className="flex items-center gap-2 rounded-control p-1 pr-2 text-left transition-colors active:bg-white/15"
+            >
               <NephroPulseLogo size="sm" inverted />
-            </Link>
+            </button>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -330,6 +350,151 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
+
+        {/* Mobile Slide-Out Navigation Drawer */}
+        {mobileNavOpen ? (
+          <div className="fixed inset-0 z-50 flex sm:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+            <div
+              className="fixed inset-0 bg-navy-ink/55 backdrop-blur-[2px]"
+              onClick={() => setMobileNavOpen(false)}
+              aria-hidden
+            />
+            <aside className="relative z-10 flex h-full w-[272px] max-w-[82vw] flex-col justify-between bg-navy-brand px-4 py-5 text-white shadow-rail">
+              <div className="flex flex-col gap-5 overflow-y-auto">
+                <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-4">
+                  <Link to="/" onClick={() => setMobileNavOpen(false)}>
+                    <NephroPulseLogo size="sm" inverted />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setMobileNavOpen(false)}
+                    aria-label="Close navigation menu"
+                    className="rounded-control p-1.5 text-ice-blue hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="h-5 w-5" aria-hidden />
+                  </button>
+                </div>
+
+                {metrics ? (
+                  <div className="flex flex-wrap items-center gap-2 rounded-control border border-white/15 bg-white/10 px-3 py-2 font-mono text-[12px]">
+                    <span className={cn('h-2 w-2 rounded-full', online ? 'bg-emerald' : 'bg-crimson')} aria-hidden />
+                    <span>{metrics.total_patients} Pts</span>
+                    <span className="text-ice-blue/60">·</span>
+                    <span className="text-rose-300">{metrics.rapid_progressors} Rapid</span>
+                    <span className="text-ice-blue/60">·</span>
+                    <span className="text-amber-300">{metrics.pending_actions} Pend</span>
+                  </div>
+                ) : null}
+
+                <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
+                  {RAIL_NAV.map((item) => {
+                    const active = item.id === routeState.activeId
+                    const renderIcon = () => {
+                      if (item.id === 'overview') return <OverviewStackIcon active={active} />
+                      if (item.id === 'workbench') return <WorkbenchFolderIcon active={active} />
+                      if (item.id === 'benchmark') return <BenchmarkBarsIcon active={active} />
+                      if (item.id === 'approvals') {
+                        return <ClipboardCheck className="h-5 w-5 shrink-0" strokeWidth={active ? 2.2 : 1.85} aria-hidden />
+                      }
+                      return <BookOpen className="h-5 w-5 shrink-0" strokeWidth={active ? 2.2 : 1.85} aria-hidden />
+                    }
+                    return (
+                      <Link
+                        key={item.id}
+                        to={item.to}
+                        onClick={() => setMobileNavOpen(false)}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'flex h-11 items-center gap-3 rounded-control px-3 text-[14px] transition-colors',
+                          active
+                            ? 'bg-ice-blue font-semibold text-navy-ink'
+                            : 'text-ice-blue hover:bg-white/10 hover:text-white',
+                        )}
+                      >
+                        <span className="flex w-6 shrink-0 items-center justify-center">{renderIcon()}</span>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {item.id === 'approvals' && pendingCount > 0 ? (
+                          <span
+                            className={cn(
+                              'shrink-0 rounded-full px-2 py-0.5 font-mono text-[12px] font-bold tabular-nums',
+                              active ? 'bg-crimson text-white' : 'bg-amber text-white',
+                            )}
+                          >
+                            {pendingCount}
+                          </span>
+                        ) : null}
+                      </Link>
+                    )
+                  })}
+
+                  <button
+                    type="button"
+                    disabled={!online}
+                    onClick={() => {
+                      setMobileNavOpen(false)
+                      setTriageOpen(true)
+                    }}
+                    className="mt-2 flex h-11 items-center gap-3 rounded-control border border-ice-blue/30 bg-white/10 px-3 text-[14px] font-semibold text-white hover:bg-white/20 disabled:opacity-45"
+                  >
+                    <UserPlus className="h-5 w-5 shrink-0" aria-hidden />
+                    <span>New Patient</span>
+                  </button>
+                </nav>
+
+                <div className="flex items-center gap-2 border-t border-white/15 pt-4">
+                  <button
+                    type="button"
+                    disabled={downloadingPdf}
+                    onClick={() => {
+                      setMobileNavOpen(false)
+                      void handleGlobalPdf()
+                    }}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-control border border-white/20 bg-white/10 px-3 py-2 text-[12px] font-semibold text-white hover:bg-white/20 disabled:opacity-50"
+                  >
+                    <FileDown className="h-4 w-4" aria-hidden />
+                    PDF Report
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileNavOpen(false)
+                      void handleRefresh()
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-control border border-white/20 bg-white/10 px-3 py-2 text-[12px] font-semibold text-white hover:bg-white/20"
+                  >
+                    <RefreshCw className={cn('h-4 w-4', refreshing ? 'animate-spin' : '')} aria-hidden />
+                    Refresh
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-4">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ice-blue font-mono text-xs font-bold text-navy-ink">
+                    {initials}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-white">{user?.full_name ?? 'Clinician'}</p>
+                    <p className="truncate font-mono text-[12px] text-ice-blue/80">
+                      {user?.clinician_id ?? 'RN-104'} · {user?.role ?? 'Nurse'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false)
+                    handleSignOut()
+                  }}
+                  aria-label="Sign out"
+                  className="rounded-control p-2 text-ice-blue hover:bg-white/10 hover:text-white"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            </aside>
+          </div>
+        ) : null}
 
         {/* Static Single-Row Horizontal Split Top Header (Two Side-by-Side Flat Cards) */}
         <header className="mx-4 mt-4 hidden flex-col gap-4 sm:mx-6 sm:flex lg:flex-row lg:items-stretch">
