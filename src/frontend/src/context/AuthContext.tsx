@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { AUTH_TOKEN_KEY, authApi, readStoredToken, type AuthTokenResponse, type ClinicianProfile } from '../api/auth'
+import { ApiError } from '../api/client'
 
 const USER_STORAGE_KEY = 'nephropulse_clinician_profile'
+export const LAST_LOGIN_ID_KEY = 'nephropulse_last_login_id'
 
 interface AuthContextValue {
   user: ClinicianProfile | null
@@ -25,7 +27,8 @@ function readStoredUser(): ClinicianProfile | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => readStoredToken())
   const [user, setUser] = useState<ClinicianProfile | null>(() => readStoredUser())
-  const [loading, setLoading] = useState<boolean>(() => Boolean(readStoredToken()))
+  // Only block with loading screen if we have a token but no cached user profile yet.
+  const [loading, setLoading] = useState<boolean>(() => Boolean(readStoredToken()) && !readStoredUser())
 
   const clearSession = useCallback(() => {
     setToken(null)
@@ -45,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.localStorage.setItem(AUTH_TOKEN_KEY, payload.access_token)
       window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(payload.clinician))
       window.localStorage.setItem('nephropulse.nurseId', payload.clinician.clinician_id)
+      window.localStorage.setItem(LAST_LOGIN_ID_KEY, payload.clinician.clinician_id)
     } catch {
       // ignore storage errors
     }
@@ -64,12 +68,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(profile))
           window.localStorage.setItem('nephropulse.nurseId', profile.clinician_id)
+          window.localStorage.setItem(LAST_LOGIN_ID_KEY, profile.clinician_id)
         } catch {
           // ignore
         }
       })
-      .catch(() => {
-        if (active) clearSession()
+      .catch((err) => {
+        if (!active) return
+        // Only clear the session if the server explicitly rejects the token (401).
+        // Never wipe login credentials on temporary Render cold starts, timeouts, or network blips.
+        if (err instanceof ApiError && err.status === 401) {
+          clearSession()
+        }
       })
       .finally(() => {
         if (active) setLoading(false)

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from src.backend.database import ClinicianRecord
 
-TOKEN_TTL_SECONDS = 60 * 60 * 12  # 12 hours
+TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30  # 30 days persistent clinician session
 PASSWORD_SPECIAL_RE = re.compile(r'[!@#$%^&*(),.?":{}|<>]')
 
 

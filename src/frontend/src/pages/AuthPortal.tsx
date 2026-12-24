@@ -5,7 +5,7 @@ import { authApi } from '../api/auth'
 import { NephroPulseLogo } from '../components/brand/NephroPulseLogo'
 import { Button } from '../components/ui/Button'
 import { cn } from '../components/ui/cn'
-import { useAuth } from '../context/AuthContext'
+import { LAST_LOGIN_ID_KEY, useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 
 type ViewMode = 'login' | 'signup' | 'verify-otp' | 'forgot' | 'reset-otp'
@@ -101,8 +101,14 @@ export function AuthPortal() {
   const [demoOtp, setDemoOtp] = useState<string | null>(null)
   const [resendTimer, setResendTimer] = useState(0)
 
-  // Login fields
-  const [loginIdent, setLoginIdent] = useState('')
+  // Login fields (permanently remember last login ID)
+  const [loginIdent, setLoginIdent] = useState(() => {
+    try {
+      return window.localStorage.getItem(LAST_LOGIN_ID_KEY) ?? ''
+    } catch {
+      return ''
+    }
+  })
   const [loginPassword, setLoginPassword] = useState('')
   const [showLoginPw, setShowLoginPw] = useState(false)
 
@@ -145,6 +151,11 @@ export function AuthPortal() {
     setBusy(true)
     try {
       const res = await authApi.login(loginIdent.trim(), loginPassword)
+      try {
+        window.localStorage.setItem(LAST_LOGIN_ID_KEY, loginIdent.trim())
+      } catch {
+        // ignore storage errors
+      }
       setSession(res)
       push(`Signed in as ${res.clinician.full_name} (${res.clinician.role})`, 'success')
       navigate('/')
