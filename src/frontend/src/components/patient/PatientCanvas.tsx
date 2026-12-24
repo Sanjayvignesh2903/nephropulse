@@ -258,15 +258,15 @@ function CanvasBody({
       </nav>
 
       {silentProgressor ? (
-        <div className="np-silent-ribbon flex flex-wrap items-center justify-between gap-2 rounded-card px-5 py-3 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-navy-brand bg-navy-brand px-5 py-3 shadow-card">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm">
             <Sparkles className="h-4 w-4 shrink-0 text-ice-blue" aria-hidden />
             <span className="font-semibold text-white">Early Rapid Decline</span>
-            <span className="text-ice-blue">
+            <span className="font-mono text-ice-blue">
               eGFR {formatNumber(trend.latest_egfr, 1)} · Slope {metrics.egfr_slope_annualized.toFixed(1)}/yr
             </span>
           </div>
-          <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-ice-blue">
+          <span className="rounded-full border border-ice-blue/40 bg-white/15 px-3 py-0.5 font-mono text-xs font-semibold text-white">
             Early Stage
           </span>
         </div>
