@@ -20,10 +20,27 @@ export function formatDate(iso: string): string {
 }
 
 export function formatDateTime(iso: string): string {
-  const date = formatDate(iso)
-  const match = /T(\d{2}):(\d{2})/.exec(iso)
-  if (!match) return date
-  return `${date} ${match[1]}:${match[2]}`
+  if (!iso) return ''
+  // Backend stores UTC timestamps; SQLite strips timezone offsets on read.
+  // Treat naive ISO datetimes as UTC and convert to the viewer's local timezone.
+  const hasTime = /T\d{2}:\d{2}|\s\d{2}:\d{2}/.test(iso)
+  if (!hasTime) return formatDate(iso)
+  let normalized = iso.trim().replace(' ', 'T')
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) {
+    normalized += 'Z'
+  }
+  const dt = new Date(normalized)
+  if (Number.isNaN(dt.getTime())) {
+    const date = formatDate(iso)
+    const match = /T(\d{2}):(\d{2})/.exec(iso)
+    return match ? `${date} ${match[1]}:${match[2]}` : date
+  }
+  const day = dt.getDate()
+  const month = MONTHS[dt.getMonth()]
+  const year = dt.getFullYear()
+  const hours = String(dt.getHours()).padStart(2, '0')
+  const minutes = String(dt.getMinutes()).padStart(2, '0')
+  return `${day} ${month} ${year} ${hours}:${minutes}`
 }
 
 export function todayIsoDate(): string {
