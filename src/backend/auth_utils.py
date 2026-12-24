@@ -109,27 +109,80 @@ def generate_otp_code() -> str:
 
 
 def send_otp_email(email: str, full_name: str, otp_code: str, purpose: str) -> bool:
-    """Sends a 6-digit OTP via SMTP when configured; returns False in local demo mode."""
-    smtp_email = os.getenv("SMTP_EMAIL", "").strip()
-    smtp_password = os.getenv("SMTP_APP_PASSWORD", "").strip()
-    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
-    smtp_port = int(os.getenv("SMTP_PORT", "587").strip() or 587)
+    """Sends a 6-digit OTP via Brevo HTTPS API (preferred on Render) or SMTP.
 
+    Returns True when dispatched via a real provider, or False in local demo mode.
+    """
     label = "Account Verification" if purpose == "signup" else "Password Reset"
-    if not smtp_email or not smtp_password:
-        print(f"[DEMO OTP] {label} code for {email} ({full_name}): {otp_code}")
-        return False
-
-    msg = EmailMessage()
-    msg["Subject"] = f"NephroPulse {label} Code: {otp_code}"
-    msg["From"] = smtp_email
-    msg["To"] = email
-    msg.set_content(
+    subject = f"NephroPulse {label} Code: {otp_code}"
+    text_body = (
         f"Hello {full_name},\n\n"
         f"Your NephroPulse 6-digit {label.lower()} code is: {otp_code}\n"
         f"This code expires in 10 minutes.\n\n"
         f"If you did not request this code, please ignore this email.\n"
     )
+
+    # 1. Preferred: Brevo Transactional HTTPS API (works on Render where SMTP port 587 is blocked)
+    brevo_api_key = os.getenv("BREVO_API_KEY", "").strip()
+    brevo_sender_email = os.getenv("BREVO_SENDER_EMAIL", "").strip()
+    brevo_sender_name = os.getenv("BREVO_SENDER_NAME", "NephroPulse").strip() or "NephroPulse"
+
+    if brevo_api_key and brevo_sender_email:
+        import httpx
+
+        html_body = (
+            f"<div style='font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;"
+            f"border:1px solid #C8DCF0;border-radius:12px;background:#FFFFFF;color:#021024;'>"
+            f"<h2 style='margin:0 0 8px;color:#052659;'>NephroPulse {label}</h2>"
+            f"<p style='margin:0 0 16px;color:#334155;'>Hello {full_name},</p>"
+            f"<p style='margin:0 0 12px;color:#334155;'>Use the 6-digit verification code below (valid for 10 minutes):</p>"
+            f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;"
+            f"padding:14px;background:#EEF4FB;border-radius:8px;color:#052659;font-family:monospace;'>"
+            f"{otp_code}</div>"
+            f"<p style='margin:16px 0 0;font-size:12px;color:#475569;'>"
+            f"If you did not request this code, you can safely ignore this email.</p></div>"
+        )
+        try:
+            resp = httpx.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "accept": "application/json",
+                    "api-key": brevo_api_key,
+                    "content-type": "application/json",
+                },
+                json={
+                    "sender": {"name": brevo_sender_name, "email": brevo_sender_email},
+                    "to": [{"email": email, "name": full_name}],
+                    "subject": subject,
+                    "textContent": text_body,
+                    "htmlContent": html_body,
+                },
+                timeout=12.0,
+            )
+            if 200 <= resp.status_code < 300:
+                print(f"[BREVO OTP] Sent {label} email to {email} (status {resp.status_code}).")
+                return True
+            print(f"[BREVO OTP ERROR] status={resp.status_code} body={resp.text}")
+            return False
+        except Exception as exc:
+            print(f"[BREVO OTP ERROR] Failed to send email to {email}: {exc}")
+            return False
+
+    # 2. Fallback: Standard SMTP (local or hosts allowing outbound port 587)
+    smtp_email = os.getenv("SMTP_EMAIL", "").strip()
+    smtp_password = os.getenv("SMTP_APP_PASSWORD", "").strip()
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "587").strip() or 587)
+
+    if not smtp_email or not smtp_password:
+        print(f"[DEMO OTP] {label} code for {email} ({full_name}): {otp_code}")
+        return False
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = smtp_email
+    msg["To"] = email
+    msg.set_content(text_body)
     with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
         server.starttls()
         server.login(smtp_email, smtp_password)
