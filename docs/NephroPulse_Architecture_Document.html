@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NephroPulse — System Architecture Document (Virtusa Week-4 Evaluation)</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#EEF4FB',
+        primaryBorderColor: '#052659',
+        primaryTextColor: '#021024',
+        lineColor: '#5483B3',
+        secondaryColor: '#FFFFFF',
+        tertiaryColor: '#F1F7FD',
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: '12px'
+      }
+    });
+  </script>
+  <style>
+    :root {
+      --navy: #052659;
+      --ink: #021024;
+      --accent: #5483B3;
+      --teal: #0D9488;
+      --crimson: #E11D48;
+      --amber: #D97706;
+      --callout: #EEF4FB;
+      --border: #C3D6EA;
+      --text: #1E3554;
+      --muted: #475569;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+      background: #E7F0FA;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--navy);
+      color: #FFFFFF;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(2,16,36,0.2);
+    }
+    .toolbar button {
+      background: #C1E8FF;
+      color: var(--ink);
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .toolbar button:hover { background: #FFFFFF; }
+
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 20px auto;
+      background: #FFFFFF;
+      padding: 16mm 16mm 18mm;
+      border-radius: 8px;
+      box-shadow: 0 6px 24px rgba(2,16,36,0.12);
+    }
+
+    .cover-band {
+      background: linear-gradient(135deg, #052659 0%, #0D4B82 100%);
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 28px 30px;
+      margin-bottom: 22px;
+    }
+    .cover-tag {
+      display: inline-block;
+      background: rgba(193,232,255,0.2);
+      border: 1px solid rgba(193,232,255,0.45);
+      color: #C1E8FF;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .cover-band h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+      color: #FFFFFF;
+      border: none;
+      padding: 0;
+    }
+    .cover-band p {
+      margin: 0;
+      color: #DCEEFF;
+      font-size: 13px;
+    }
+
+    h1, h2, h3 { color: var(--navy); margin-top: 22px; margin-bottom: 8px; }
+    h2 {
+      font-size: 16px;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 4px;
+      page-break-after: avoid;
+    }
+    h3 { font-size: 13.5px; color: var(--ink); margin-top: 14px; page-break-after: avoid; }
+
+    p { margin: 6px 0 10px; }
+    ul { margin: 4px 0 10px; padding-left: 18px; }
+    li { margin-bottom: 4px; }
+
+    code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      background: #F1F7FD;
+      border: 1px solid #D5E4F3;
+      padding: 1px 4px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .callout {
+      background: var(--callout);
+      border-left: 4px solid var(--navy);
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin: 12px 0;
+      font-size: 12.2px;
+    }
+    .callout.alert { border-left-color: var(--crimson); background: #FFF5F6; }
+    .callout.teal { border-left-color: var(--teal); background: #F0FDFA; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      font-size: 11.4px;
+      page-break-inside: auto;
+    }
+    tr { page-break-inside: avoid; page-break-after: auto; }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--callout);
+      color: var(--navy);
+      font-weight: 700;
+    }
+    .num { text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .win { color: var(--teal); font-weight: 700; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .kpi {
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--navy);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #FFFFFF;
+    }
+    .kpi.teal { border-top-color: var(--teal); }
+    .kpi.crimson { border-top-color: var(--crimson); }
+    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: var(--ink); margin: 2px 0; }
+    .kpi-sub { font-size: 10.5px; color: var(--muted); }
+
+    .diagram-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: #FAFDFE;
+      margin: 10px 0 14px;
+      page-break-inside: avoid;
+      overflow-x: auto;
+    }
+    .page-break { page-break-before: always; }
+
+    .footer {
+      margin-top: 22px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    @media print {
+      body { background: #FFFFFF; }
+      .toolbar { display: none; }
+      .page {
+        margin: 0;
+        box-shadow: none;
+        border-radius: 0;
+        width: auto;
+        min-height: auto;
+        padding: 12mm;
+      }
+      @page {
+        size: A4;
+        margin: 8mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>NephroPulse</strong> · System Architecture Document (A4 Print-Ready)</div>
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <main class="page">
+    <div class="cover-band">
+      <span class="cover-tag">Virtusa Jatayu Season 6 · PredictMed</span>
+      <h1>NephroPulse (PredictMed) — System Architecture Document</h1>
+      <p>Chronic Kidney Disease Early Warning, Explainable Risk Scoring &amp; Multi-Clinician Governance Platform</p>
+    </div>
+
+    <h2>1. Document Control &amp; Executive Summary</h2>
+    <table>
+      <tr><th style="width:28%;">Team Name</th><td><strong>FUEGO X</strong></td></tr>
+      <tr><th>Team Leader</th><td>Rithik Roshan S</td></tr>
+      <tr><th>Team Members</th><td>Sanjay Vignesh R, Aishwarya B</td></tr>
+      <tr><th>GitHub Repository</th><td>https://github.com/Sanjayvignesh2903/nephropulse</td></tr>
+      <tr><th>Live Frontend / Backend</th><td>Vercel (<code>https://nephropulse.vercel.app/</code>) · Render (<code>https://nephropulse-api.onrender.com</code>)</td></tr>
+    </table>
+
+    <div class="kpi-grid">
+      <div class="kpi teal"><div class="kpi-label">XGBoost ROC-AUC</div><div class="kpi-val">0.9659</div><div class="kpi-sub">vs. 0.7193 KFRE (+0.2466)</div></div>
+      <div class="kpi teal"><div class="kpi-label">PR-AUC</div><div class="kpi-val">0.8334</div><div class="kpi-sub">vs. 0.2445 KFRE (+0.5889)</div></div>
+      <div class="kpi crimson"><div class="kpi-label">Early-Stage Recall</div><div class="kpi-val">77.27%</div><div class="kpi-sub">vs. 0.00% KFRE (G1/G2)</div></div>
+      <div class="kpi"><div class="kpi-label">Brier Score</div><div class="kpi-val">0.0565</div><div class="kpi-sub">vs. 0.1784 KFRE (lower=better)</div></div>
+    </div>
+
+    <div class="callout">
+      <strong>Clinical Problem &amp; Solution:</strong> Static hospital EHR cutoffs wait until <code>eGFR &lt; 60 mL/min/1.73m²</code>—missing Stage 1–2 silent rapid progressors losing <code>&gt; 5.0 mL/min/1.73m²/yr</code>. <strong>NephroPulse</strong> combines race-free CKD-EPI 2021 eGFR, robust Theil-Sen slopes, calibrated XGBoost risk scoring, TreeSHAP explanations, KDIGO 2024 evidence retrieval, drug-lab safety guardrails, mandatory human Nurse/Doctor sign-off (zero auto-dispatch), and 100% offline client-side PDF reporting.
+    </div>
+
+    <h2>2. High-Level System Architecture</h2>
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart TB
+  subgraph Client["1. Client Layer — Vercel (src/frontend/)"]
+    UI["React 18 + TypeScript + Vite<br/>HashRouter · Tailwind · Recharts"]
+    PDF["Offline PDF Engine<br/>jsPDF + jspdf-autotable"]
+    APIC["API Clients (client.ts / auth.ts)<br/>VITE_API_BASE_URL + Bearer JWT"]
+    UI --> APIC
+    UI --> PDF
+  end
+  subgraph API["2. API & Governance Layer — Render (src/backend/)"]
+    FA["FastAPI + Uvicorn<br/>CORS: https://*.vercel.app + localhost"]
+    RA["routes_auth.py · routes_worklist.py<br/>routes_actions.py · routes_audit.py"]
+    AU["auth_utils.py (PBKDF2 · HS256 JWT · OTP)"]
+    FA --> RA --> AU
+  end
+  subgraph Intel["3. Clinical Intelligence & Safety Engine"]
+    LT["CKD-EPI 2021 · Theil-Sen Slope · AKI Spike"]
+    ML["36 Features → Calibrated XGBoost vs KFRE"]
+    EX["TreeSHAP · KDIGO TF-IDF · Guardrails"]
+    LT --> ML --> EX
+  end
+  subgraph Data["4. Persistence & Data Layer"]
+    DB[("SQLite Runtime DB (7 tables)<br/>PostgreSQL-ready via DATABASE_URL")]
+    PQ["Tracked Parquet Cohort (~162 KB)<br/>+ Auto-Bootstrap Fallback"]
+    MO["Model Artifacts (*.joblib, *.json)"]
+  end
+  APIC --> FA
+  RA --> Intel
+  RA --> DB
+  PQ --> DB
+  MO --> ML
+      </div>
+    </div>
+
+    <table>
+      <tr><th>Layer</th><th>Technology</th><th>Version / Spec</th><th>Role</th></tr>
+      <tr><td>Frontend UI</td><td>React, TypeScript, Vite, Tailwind CSS</td><td>18.3 / 5.6 / 5.4 / 3.4</td><td>SPA, strict typing, design tokens</td></tr>
+      <tr><td>Routing &amp; Data</td><td>react-router-dom, TanStack Query</td><td>7.10 / 5.90</td><td>HashRouter deep links, caching</td></tr>
+      <tr><td>Charts &amp; PDF</td><td>Recharts, jsPDF, jspdf-autotable</td><td>2.13 / 4.2 / 5.0</td><td>Visualizations &amp; offline PDF dossiers</td></tr>
+      <tr><td>Backend API</td><td>FastAPI, Uvicorn, Pydantic</td><td>&ge;0.115 / &ge;0.30 / &ge;2.6</td><td>REST API, validation, lifespan seeding</td></tr>
+      <tr><td>Database / ORM</td><td>SQLAlchemy 2.0 + SQLite / PostgreSQL</td><td>&ge;2.0.0</td><td>Relational persistence &amp; migrations</td></tr>
+      <tr><td>ML / Explainability</td><td>XGBoost, scikit-learn, SHAP, MLflow, LangGraph</td><td>&ge;2.1 / &ge;1.4 / &ge;0.46 / &ge;2.16 / &ge;1.0</td><td>Risk scoring, TreeSHAP, tracking, agents</td></tr>
+    </table>
+
+    <div class="page-break"></div>
+
+    <h2>3. End-to-End Clinical Workflows</h2>
+    <div class="diagram-box">
+      <div class="mermaid">
+sequenceDiagram
+  actor N as Nurse (RN-104)
+  actor D as Doctor (DR-208)
+  participant FE as Vercel Frontend
+  participant API as FastAPI Backend
+  participant ML as Triage & Guardrails
+  participant DB as SQLite DB
+  N->>FE: Add Lab / Patient or open NP-PT-00077
+  FE->>API: POST /api/v1/ingest/lab or /patients
+  API->>ML: CKD-EPI 2021 + Theil-Sen + XGBoost + SHAP + KDIGO
+  ML-->>API: PatientTriageBundle + PENDING_REVIEW actions
+  API->>DB: Upsert patient (entered_by_*) + actions
+  N->>FE: Post Shift Handover Note & Review Action
+  FE->>API: POST /notes & POST /actions/{id}/decision
+  API->>DB: Stamp RN-104 · Priya Sharma (Nurse) + audit_logs
+  D->>FE: Sign in DR-208 & inspect Care Review & Logs
+  FE->>API: GET /api/v1/actions/queue & /audit/activity
+  D->>FE: Approve action (Doctor Signed Off) & Export PDF
+      </div>
+    </div>
+
+    <h2>4. Backend &amp; REST API Contract (<code>src/backend/</code>)</h2>
+    <table>
+      <tr><th>Domain</th><th>Method &amp; Route</th><th>Auth</th><th>Purpose</th></tr>
+      <tr><td>System</td><td><code>GET /health</code></td><td>Public</td><td>Liveness probe (<code>{"status":"ok","version":"0.3.0"}</code>)</td></tr>
+      <tr><td>Auth &amp; OTP</td><td><code>POST /api/v1/auth/register</code></td><td>Public</td><td>Register Nurse/Doctor, validate password &amp; issue 6-digit OTP</td></tr>
+      <tr><td>Auth &amp; OTP</td><td><code>POST /api/v1/auth/verify-otp</code></td><td>Public</td><td>Verify signup OTP (10-min TTL) &amp; issue Bearer JWT</td></tr>
+      <tr><td>Auth &amp; OTP</td><td><code>POST /api/v1/auth/resend-otp</code></td><td>Public</td><td>Re-issue OTP for <code>signup</code> or <code>reset</code></td></tr>
+      <tr><td>Auth &amp; OTP</td><td><code>POST /api/v1/auth/login</code></td><td>Public</td><td>Login by Clinician ID or Email + password</td></tr>
+      <tr><td>Auth &amp; OTP</td><td><code>GET /api/v1/auth/me</code></td><td><strong>Required</strong></td><td>Fetch active clinician profile from JWT</td></tr>
+      <tr><td>Auth &amp; OTP</td><td><code>POST /api/v1/auth/forgot-password</code></td><td>Public</td><td>Verify ID + 10-digit mobile &amp; issue reset OTP</td></tr>
+      <tr><td>Auth &amp; OTP</td><td><code>POST /api/v1/auth/reset-password</code></td><td>Public</td><td>Verify reset OTP &amp; update PBKDF2 hash</td></tr>
+      <tr><td>Cohort</td><td><code>GET /api/v1/metrics/summary</code></td><td>Public</td><td>Live KPIs, action totals &amp; benchmark report</td></tr>
+      <tr><td>Patients</td><td><code>GET /api/v1/worklist</code></td><td>Public</td><td>Ranked queue ordered by <code>xgb_risk_prob</code> desc</td></tr>
+      <tr><td>Patients</td><td><code>GET /api/v1/patients/{patient_id}</code></td><td>Public</td><td>Full dossier: trend, KFRE, SHAP, KDIGO, labs, meds, actions</td></tr>
+      <tr><td>Patients</td><td><code>POST /api/v1/patients</code></td><td>Optional JWT</td><td>Create &amp; live-score new patient with attribution</td></tr>
+      <tr><td>Patients</td><td><code>POST /api/v1/ingest/lab</code></td><td>Public</td><td>Simulate lab arrival, re-score &amp; queue actions</td></tr>
+      <tr><td>Care Review</td><td><code>GET /api/v1/actions/queue</code></td><td>Public</td><td>Centralized review queue &amp; exact counts</td></tr>
+      <tr><td>Care Review</td><td><code>POST /api/v1/actions/{action_id}/decision</code></td><td>Optional JWT</td><td>Approve / Override / Reject (audit-stamped)</td></tr>
+      <tr><td>Notes</td><td><code>GET/POST /api/v1/patients/{patient_id}/notes</code></td><td>Optional JWT (POST)</td><td>Shared Nurse/Doctor shift handover notes</td></tr>
+      <tr><td>Audit Logs</td><td><code>GET /api/v1/audit</code></td><td>Public</td><td>Immutable decision audit trail</td></tr>
+      <tr><td>Audit Logs</td><td><code>GET /api/v1/audit/activity</code> (<code>/api/audit-logs</code>)</td><td>Public</td><td>Unified activity feed (decisions, notes, creations, seeded logs)</td></tr>
+    </table>
+
+    <h2>5. Data Model &amp; Database Schema</h2>
+    <div class="diagram-box">
+      <div class="mermaid">
+erDiagram
+  patients ||--o{ clinical_actions : "queues"
+  patients ||--o{ patient_notes : "documents"
+  clinical_actions ||--o{ audit_logs : "records"
+  clinicians ||--o{ otp_codes : "verifies"
+  patients {
+    string patient_id PK
+    string patient_name
+    float latest_egfr
+    float egfr_slope
+    float xgb_risk_prob
+    string risk_tier
+    text allergies_json
+    string entered_by_id
+  }
+  clinical_actions {
+    string action_id PK
+    string patient_id FK
+    string priority
+    string status
+    string nurse_id
+    datetime reviewed_at
+  }
+  audit_logs {
+    int id PK
+    string action_id FK
+    string previous_status
+    string new_status
+    string actor_nurse_id
+    datetime timestamp
+  }
+  clinicians {
+    int id PK
+    string clinician_id UK
+    string email UK
+    string role
+    bool is_verified
+  }
+  otp_codes {
+    int id PK
+    string clinician_id
+    string purpose
+    string code_hash
+    bool used
+  }
+  patient_notes {
+    int id PK
+    string patient_id FK
+    text note_text
+    string entered_by_id
+    string entered_by_role
+  }
+  clinical_activity_logs {
+    int id PK
+    string event_type
+    string patient_id
+    string actor_id
+    text summary
+  }
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <h2>6. Clinical Intelligence, ML Benchmark &amp; Safety Guardrails</h2>
+    <table>
+      <tr><th>Holdout Metric (n = 200)</th><th class="num">Calibrated XGBoost</th><th class="num">4-Var KFRE</th><th class="num">Lift</th></tr>
+      <tr><td>ROC AUC</td><td class="num win">0.9659</td><td class="num">0.7193</td><td class="num win">+0.2466</td></tr>
+      <tr><td>PR AUC</td><td class="num win">0.8334</td><td class="num">0.2445</td><td class="num win">+0.5889</td></tr>
+      <tr><td>Brier Score (lower is better)</td><td class="num win">0.0565</td><td class="num">0.1784</td><td class="num win">&minus;0.1219</td></tr>
+      <tr><td>Recall</td><td class="num win">0.7931</td><td class="num">0.2069</td><td class="num win">+0.5862</td></tr>
+      <tr><td>Precision</td><td class="num win">0.7419</td><td class="num">0.1935</td><td class="num win">+0.5484</td></tr>
+      <tr><td>F1 Score</td><td class="num win">0.7667</td><td class="num">0.2000</td><td class="num win">+0.5667</td></tr>
+      <tr><td>Early-Stage Recall (G1/G2)</td><td class="num win">0.7727</td><td class="num">0.0000</td><td class="num win">+0.7727</td></tr>
+    </table>
+    <p><strong>5-Fold CV (XGBoost):</strong> ROC-AUC <code>0.9486 &plusmn; 0.0386</code> · PR-AUC <code>0.8619 &plusmn; 0.0776</code>. Top global TreeSHAP drivers: <code>uacr_ratio_latest_to_first</code> (0.9451), <code>egfr_slope_annualized</code> (0.9036), <code>egfr_volatility_std</code> (0.7600), <code>observation_days</code> (0.6641), <code>egfr_total_change</code> (0.5160).</p>
+    <div class="callout alert">
+      <strong>Fairness &amp; Safety Transparency:</strong> Subgroup audit (threshold <code>0.2</code>) reports Sex TPR gap <code>0.2108</code> (Female 0.9167 vs Male 0.7059) and Age TPR gap <code>0.2857</code> (<code>fairness_pass: false</code>). Deterministic safety rules flag <code>K+ &ge; 5.2 mEq/L</code> (blocking RAAS suggestions), active NSAIDs, <code>BP &ge; 140/90</code>, acute creatinine spikes (<code>+0.30 mg/dL</code> or <code>&ge;1.5&times;</code>), and allergies (<code>NKDA</code> if none). <strong>Zero orders are auto-dispatched.</strong>
+    </div>
+
+    <h2>7. Frontend Architecture &amp; UX (<code>src/frontend/</code>)</h2>
+    <ul>
+      <li><strong>Routes (<code>HashRouter</code>):</strong> <code>#/login</code>, <code>#/</code> (Overview), <code>#/workbench/:patientId</code>, <code>#/patient/:patientId</code>, <code>#/approvals</code> (Care Review &amp; Logs), <code>#/benchmark</code> (Risk Accuracy), <code>#/guide</code>.</li>
+      <li><strong>API Abstraction:</strong> <code>buildApiUrl()</code> in <code>src/api/client.ts</code> normalizes <code>VITE_API_BASE_URL</code> with zero double slashes and injects Bearer JWT headers across <code>client.ts</code> and <code>auth.ts</code>.</li>
+      <li><strong>Offline PDF Export:</strong> <code>src/lib/pdfReport.ts</code> builds A4 clinical dossiers and activity log PDFs completely client-side via <code>jsPDF</code> + <code>jspdf-autotable</code>.</li>
+      <li><strong>Accessibility:</strong> Single <code>&lt;h1&gt;</code> per route, <code>aria-live="polite"</code> toasts with <code>alert</code>/<code>status</code> roles, focus-trapped modals, <code>JetBrains Mono tabular-nums</code>, and full <code>prefers-reduced-motion</code> compliance.</li>
+    </ul>
+
+    <h2>8. Security, Deployment &amp; Enterprise Scalability</h2>
+    <table>
+      <tr><th>Area</th><th>Current Evaluation Build</th><th>Enterprise Production Target</th></tr>
+      <tr><td>Hosting</td><td>Vercel (<code>src/frontend</code>) + Render (<code>uvicorn src.backend.main:app</code>)</td><td>Private VPC / Container cluster with auto-scaling</td></tr>
+      <tr><td>Database</td><td>SQLite (auto-seeded 50 pts / 116 actions via tracked Parquet + fallback)</td><td>Managed PostgreSQL with encryption at rest &amp; backups</td></tr>
+      <tr><td>Auth &amp; Secrets</td><td>PBKDF2-SHA256 (120k iter), HS256 JWT (12h), SMTP/Demo OTP</td><td>Enterprise SSO (OAuth2/OIDC), enforced RBAC, KMS secrets</td></tr>
+      <tr><td>Data Stream</td><td>Simulated <code>POST /api/v1/ingest/lab</code> + <code>kafka_producer.py</code></td><td>Live Apache Kafka / HL7 FHIR R4 Observation pipeline</td></tr>
+      <tr><td>Audit Logs</td><td>SQLite <code>audit_logs</code> + offline PDF export</td><td>Immutable WORM storage (HIPAA / SOC 2 compliant)</td></tr>
+    </table>
+
+    <div class="callout teal">
+      <strong>Compliance Notice:</strong> NephroPulse is a clinical decision-support prototype evaluated on a synthetic CKD cohort. It is non-diagnostic and requires licensed clinician verification prior to any patient care action.
+    </div>
+
+    <div class="footer">
+      <span>NephroPulse (PredictMed) · System Architecture Document</span>
+      <span>Virtusa Jatayu S6 · PredictMed</span>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,124 +1,202 @@
-# NephroPulse (formerly PredictMed)
+# NephroPulse (PredictMed)
 
-**Event-Driven Agentic Early Warning & Nurse Human-in-the-Loop (HIL) Workbench for Chronic Kidney Disease (CKD)**  
-**Virtusa Jatayu Season 6 — Stage 2: Solution Building (Use Case 2)** · **Team 6 — Fuego X**
+**Early Kidney Care · Real-Time Clinical Monitoring & Multi-Clinician Governance Platform**  
+**Virtusa Jatayu Season 6 — Use Case: PredictMed** · **Team `FUEGO X`**
+
+- **Team Leader:** Rithik Roshan S
+- **Team Members:** Sanjay Vignesh R, Aishwarya B
+
+---
+
+## Live Links & Deliverables
+
+| Resource | Link |
+|---|---|
+| **Live Web App (Vercel)** | https://nephropulse.vercel.app/ |
+| **Live Backend API (Render)** | https://nephropulse-api.onrender.com |
+| **Interactive API Docs (Swagger)** | https://nephropulse-api.onrender.com/docs |
+| **API Health Check** | https://nephropulse-api.onrender.com/health |
+| **GitHub Repository** | https://github.com/Sanjayvignesh2903/nephropulse |
+| **System Architecture Doc (Markdown)** | [docs/ARCHITECTURE_DOCUMENT.md](docs/ARCHITECTURE_DOCUMENT.md) |
+| **System Architecture Doc (A4 Print-Ready HTML)** | [docs/NephroPulse_Architecture_Document.html](docs/NephroPulse_Architecture_Document.html) |
+| **Evaluation Pitch Deck (12-Slide PPTX)** | [docs/NephroPulse_Presentation.pptx](docs/NephroPulse_Presentation.pptx) |
+
+### Demo Clinician Credentials
+| Role | Clinician ID | Email | Password |
+|---|---|---|---|
+| **Nurse** | `RN-104` | `priya.nurse@nephropulse.org` | `Nurse@1040` |
+| **Doctor** | `DR-208` | `arjun.md@nephropulse.org` | `Doctor@2080` |
+
+> *Note:* Demo accounts are idempotently seeded on every server startup. New accounts created via Sign Up use **6-digit Email OTP verification** (powered by **Brevo HTTPS API** on Render, SMTP fallback, or Local Demo Mode when unset).
 
 ---
 
 ## 1. Project Overview
 
-Standard hospital Electronic Health Record (EHR) alerts and static calculators like the 4-variable **Kidney Failure Risk Equation (KFRE)** typically trigger only after **eGFR drops below 60 mL/min/1.73m²** (Stage 3–5), by which time roughly half of kidney function is already lost.
+Standard hospital Electronic Health Record (EHR) alerts and static calculators like the **4-variable Kidney Failure Risk Equation (KFRE)** wait until **eGFR drops below `60 mL/min/1.73m²`**, after roughly half of functional nephron reserve may already be lost.
 
-**NephroPulse** shifts CKD detection upstream into **Stage 1 and Stage 2** by tracking longitudinal lab trajectories, medication exposure, and comorbidities in an event-driven architecture:
+**NephroPulse** catches **Stage 1–2 silent rapid progressors** early by tracking longitudinal lab trajectories, medications, safety vitals, and clinician sign-off workflows:
 
-* **Catches "Silent Rapid Progressors":** Computes longitudinal **eGFR** and **UACR** slopes using robust **Theil-Sen** regression, flagging patients losing **> 5.0 mL/min/1.73m²/year** per **KDIGO 2024** guidelines—even when their latest eGFR is still above 60.
-* **Race-Free Clinical Math:** Implements the **CKD-EPI 2021** race-free equation (Inker et al., *NEJM* 2021) deterministically in Python so an LLM never computes or alters clinical numbers.
-* **Clinically Audited Data Pipeline:** Identified and repaired a biological flaw in the 4,800-patient raw Kaggle CKD seed (`Testing_CKD_dataset.csv`), where all 3,615 healthy records contained `Serum_Creatinine = 0.0 mg/dL`, by inverting CKD-EPI 2021 to restore physiological creatinine values (`0.71 mg/dL` healthy mean) before generating a **1,000-patient / 4,471-visit** longitudinal cohort with **770** pharmacy claims.
-* **Explainable & Grounded AI:** Benchmarks an **XGBoost** time-to-event risk model against the **4-variable KFRE** baseline in **MLflow**, explains individual drivers with **TreeSHAP** + fairness audits, and grounds clinical rationales via **RAG** over **KDIGO 2024** guidelines.
-* **Strict Human-in-the-Loop (HIL) Governance:** Zero automated clinical actions are dispatched without explicit nurse review (`PENDING_REVIEW -> APPROVED | OVERRIDDEN | REJECTED`) and a tamper-evident audit log.
+- **Longitudinal Early Detection:** Computes race-free **CKD-EPI 2021 eGFR** and robust **Theil-Sen annualized eGFR slopes**, flagging rapid decline **`> 5.0 mL/min/1.73m²/year`** even while eGFR remains **`>= 60`**.
+- **Calibrated Risk & Explainability:** Combines 36 leak-free longitudinal features into a **sigmoid-calibrated XGBoost model** benchmarked against 4-variable KFRE, with per-patient **TreeSHAP** risk/protective drivers and **KDIGO 2024** guideline citations.
+- **Deterministic Safety Guardrails:** Flags drug allergies (`NKDA` when none), active nephrotoxic **NSAIDs** vs. renal-protective **SGLT2i/RAAS**, **hyperkalemia** (`K+ >= 5.2 mEq/L` blocking RAAS suggestions), elevated **BP** (`>= 140/90`), **HbA1c**, and **acute creatinine spikes** (`+0.30 mg/dL` or `>= 1.5×` prior).
+- **Zero Auto-Dispatch Governance:** Every recommended action begins `PENDING_REVIEW` and requires explicit **Approve**, **Override**, or **Reject** sign-off from a **Nurse** or **Doctor**, permanently stamped into the unified **Care Review & Audit Log** with local timezone conversion.
+- **100% Offline Clinical PDF Export:** Client-side `jsPDF` + `jspdf-autotable` generates formal A4 patient dossiers and activity log PDFs directly in the browser.
+- **Flagship Reference Patient (`NP-PT-00077` — Meenakshi Sundaram, 53F):** eGFR `89.39 → 50.09 mL/min/1.73m²` (`89.4` → `67.4` while still above 60), slope **`-17.75 mL/min/yr`**, **4-Var KFRE: `1.25%` (LOW)** vs. **NephroPulse: `87.0%` (CRITICAL)**, active `Ibuprofen` (NSAID) vs. `Empagliflozin` (SGLT2i), allergy `Sulfa Drugs`.
 
 ---
 
 ## 2. System Architecture
 
 ```mermaid
-flowchart LR
-    A["Kafka Lab Stream +<br/>PostgreSQL + Rx Claims"] --> B["Lab-Trend Agent<br/>(CKD-EPI 2021 & Theil-Sen Slope)"]
-    B --> C["LangGraph Agent<br/>(Dynamic Feature Selection)"]
-    C --> D["XGBoost Risk Engine<br/>(vs. 4-Var KFRE + MLflow)"]
-    D --> E["TreeSHAP + KDIGO RAG<br/>(Guardrails & Citations)"]
-    E --> F["Nurse HIL Workbench<br/>(FastAPI + React Approval Center)"]
+flowchart TB
+    subgraph Client["1. Client Layer — Vercel (src/frontend/)"]
+        UI["React 18 + TypeScript + Vite SPA<br/>HashRouter · Tailwind CSS · Recharts"]
+        AuthUI["Auth Portal (#/login)<br/>30-day JWT Session · Remember Login ID · OTP"]
+        PDF["Offline PDF Engine<br/>jsPDF + jspdf-autotable"]
+        APIC["API Clients (client.ts & auth.ts)<br/>VITE_API_BASE_URL Normalization"]
+        UI --> APIC
+        AuthUI --> APIC
+        UI --> PDF
+    end
+
+    subgraph API["2. API & Governance Layer — Render (src/backend/)"]
+        FastAPI["FastAPI + Uvicorn<br/>CORSMiddleware (https://*.vercel.app + localhost)"]
+        Routes["routes_auth · routes_worklist<br/>routes_actions · routes_audit"]
+        AuthUtil["auth_utils.py<br/>PBKDF2-SHA256 · HS256 JWT · Brevo HTTPS / SMTP OTP"]
+        FastAPI --> Routes --> AuthUtil
+    end
+
+    subgraph Intel["3. Clinical Intelligence & Safety Engine"]
+        Trend["Lab-Trend Agent (CKD-EPI 2021 · Theil-Sen · AKI)"]
+        ML["36 Features → Calibrated XGBoost vs 4-Var KFRE"]
+        Guard["TreeSHAP · KDIGO TF-IDF · Safety Guardrails"]
+        Trend --> ML --> Guard
+    end
+
+    subgraph Data["4. Persistence & Data Layer"]
+        DB[("SQLite Runtime DB (7 tables)<br/>PostgreSQL-ready via DATABASE_URL")]
+        Parquet["Tracked Cohort Parquet (~162 KB)<br/>+ Auto-Bootstrap Fallback"]
+        Artifacts["Trained Model Artifacts<br/>*.joblib · benchmark_report.json · fairness_report.json"]
+    end
+
+    APIC -- "HTTPS JSON + Bearer JWT" --> FastAPI
+    Routes --> Intel
+    Routes --> DB
+    Parquet --> DB
+    Artifacts --> ML
 ```
 
-*(Note: **Apache Iceberg** and **Apache Airflow** are documented in Architecture Document `TMP-AD-AD-5-002` as the enterprise production target, while **Kafka (Docker) + PostgreSQL + Python batch claims** run locally for lean, reliable live demos.)*
+For full sequence diagrams, ER schema, REST API contract, security details, and scalability roadmap, see **[docs/ARCHITECTURE_DOCUMENT.md](docs/ARCHITECTURE_DOCUMENT.md)**.
 
 ---
 
-## 3. Tech Stack
+## 3. Holdout Benchmark: Calibrated XGBoost vs. 4-Var KFRE
 
-### Core Clinical, Data & ML Stack
+*Source: `models/artifacts/benchmark_report.json` (`n = 1000` cohort, `800` train / `200` holdout, `36` leak-free features, sigmoid calibration, threshold `0.2`).*
 
-| Layer | Technology | Role in NephroPulse | Status |
-| :--- | :--- | :--- | :--- |
-| **Language & Validation** | Python 3.15, Pydantic v2, PyYAML | Deterministic clinical math, typed schemas, KDIGO config | Implemented |
-| **Clinical & Math Engine** | NumPy, Pandas, SciPy (`theilslopes`), Scikit-learn | CKD-EPI 2021 eGFR, KDIGO G/A staging, Theil-Sen slope regression | Implemented |
-| **Data Storage & Formats** | PyArrow (Parquet), CSV | Fast columnar storage for longitudinal cohorts & claims | Implemented |
-| **Testing & QA** | Pytest | 33/33 clinical boundary & cohort verification unit tests | Implemented |
-| **Deck & Reporting** | Matplotlib, python-pptx, ReportLab | Trajectory visualizations, mentor decks, PDF speaker guides | Implemented |
-| **Risk Modeling & Tracking** | **XGBoost**, **MLflow**, **4-Var KFRE** | Time-to-event risk model benchmarked vs. Tangri 4-var KFRE | Planned (Week 2) |
-| **Explainability & Fairness** | **SHAP (`TreeSHAP`)** | Patient-level waterfall risk attributions & subgroup fairness checks | Planned (Week 2) |
+| Metric | Calibrated XGBoost | 4-Var KFRE Baseline | Lift |
+|---|---:|---:|---:|
+| **ROC AUC** | **0.9659** | 0.7193 | **+0.2466** |
+| **PR AUC** | **0.8334** | 0.2445 | **+0.5889** |
+| **Brier Score** *(lower is better)* | **0.0565** | 0.1784 | **−0.1219** |
+| **Recall** | **0.7931** | 0.2069 | **+0.5862** |
+| **Precision** | **0.7419** | 0.1935 | **+0.5484** |
+| **F1 Score** | **0.7667** | 0.2000 | **+0.5667** |
+| **Early-Stage Recall (G1/G2)** | **0.7727** | 0.0000 | **+0.7727** |
 
-### Agentic, Streaming & HIL Application Stack
-
-| Layer | Technology | Role in NephroPulse | Status |
-| :--- | :--- | :--- | :--- |
-| **Agent Orchestration & RAG** | **LangGraph**, Vector Store (KDIGO 2024 RAG) | Feature selection, guideline retrieval & deterministic guardrails | Planned (Week 3) |
-| **Streaming & Persistence** | **Apache Kafka** (Docker), **PostgreSQL** | Real-time HL7/FHIR lab event ingestion & HIL state persistence | Planned (Week 3) |
-| **Backend API** | **FastAPI**, Uvicorn, SQLAlchemy 2.0 | Ranked triage worklist, approval endpoints & tamper-evident audit log | Planned (Week 3) |
-| **Frontend HIL Dashboard** | **React 18**, **TypeScript**, Vite, TailwindCSS, Recharts | Nurse Worklist, eGFR/UACR slope charts, SHAP panel & Approval Center | Planned (Week 4) |
-| **Production Target (Docs)** | **Apache Iceberg**, **Apache Airflow** | Enterprise lakehouse & scheduled claims ETL in `TMP-AD-AD-5-002` | Architecture Doc |
+- **5-Fold Cross-Validation (XGBoost):** ROC-AUC `0.9486 ± 0.0386` · PR-AUC `0.8619 ± 0.0776`.
+- **Fairness Audit (`models/artifacts/fairness_report.json`):** Transparently tracks subgroup TPR gaps (`Sex: 0.2108`, `Age: 0.2857`, `fairness_pass: false`) for governance visibility prior to real-world EHR recalibration.
 
 ---
 
-## 4. Repository Structure
+## 4. Key Features Implemented
+
+- **Minimal Formula-Driven Overview:** Compact formula pills (`ΔeGFR < −5/yr`, `eGFR ≥ 60`, `K⁺ ≥ 5.2 · BP ≥ 140/90`) with hover explanations, 5 uniform KPI boxes with direct filter links, longitudinal `eGFR vs. 60` chart, Tier/Stage distributions, and Top 5 Risk table.
+- **Responsive Mobile & Desktop Navigation:** Desktop reflowing curved navy nav rail (`72px → 232px`) + mobile slide-out drawer opened by tapping the top-left **NephroPulse** icon.
+- **Patient Workbench & Full-Page Dossier:** Ranked risk list, pinned patients, `Ctrl+K` global search by name or ID, sticky sub-tabs, high-contrast **Early Rapid Decline** banner, allergies, safety vitals (`K+`, `BP`, `HbA1c`), Shift Handover Notes, and Care Actions.
+- **Care Review & Unified Audit Logs:** 4-tab console (`Pending Review`, `Approved`, `Overridden / Rejected`, `Activity Logs` + PDF export) with role sign-off badges (`Nurse Reviewed` / `Doctor Signed Off`) and automatic UTC → local timezone formatting.
+- **Authentication & Recovery:** Role-based Nurse/Doctor accounts, 8+ char strong password policy, PBKDF2-SHA256 hashing (`120,000` iterations), **Brevo HTTPS OTP email delivery**, Forgot/Reset Password (`ID + Mobile`), permanent Login ID recall, and resilient 30-day JWT sessions.
+- **Self-Sufficient Render Deployment:** Runtime cohort Parquet files (`~162 KB`) are tracked in Git with automatic synthetic generation fallback and `REPO_ROOT`-relative paths so clean deployments boot immediately with **50 patients · 23 rapid progressors · 18 early G1–G2 · 116 pending care actions**.
+
+---
+
+## 5. Technology Stack
+
+- **Frontend (`src/frontend/`):** React 18, TypeScript, Vite, Tailwind CSS, `react-router-dom` (`HashRouter`), `@tanstack/react-query`, Recharts, `lucide-react`, `jspdf`, `jspdf-autotable`
+- **Backend (`src/backend/`):** FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2.0 (SQLite default / PostgreSQL via `DATABASE_URL`), `httpx` (Brevo HTTPS API)
+- **ML & Clinical Engine (`src/agents/`, `src/models/`):** XGBoost, scikit-learn, SciPy, SHAP (TreeSHAP), MLflow, LangGraph, NumPy, Pandas, PyArrow, Joblib
+- **Testing & Docs:** `pytest` (`54 passed`), `python-pptx`, `matplotlib`, `reportlab`
+
+---
+
+## 6. Repository Structure
 
 ```text
 nephropulse/
-├── config/
-│   └── kdigo_guidelines.yaml          # KDIGO 2024 rapid progression (>5 mL/min/yr), G1–G5 & A1–A3 stages
+├── config/                     # KDIGO guideline & model configs
 ├── data/
-│   ├── seeds/                         # Raw Kaggle seed + clinically restored seed (Parquet/CSV)
-│   ├── raw/                           # Generated longitudinal patients, labs & Rx claims (gitignored)
-│   └── processed/                     # Feature matrices & snapshots (gitignored)
+│   ├── raw/                    # Tracked runtime cohort Parquet files (~162 KB)
+│   ├── processed/              # Local SQLite DB & engineered features
+│   └── seeds/                  # Cleaned Kaggle CKD seed dataset
 ├── docs/
-│   ├── architecture/                  # Architecture Document (TMP-AD-AD-5-002) & diagrams
-│   └── presentation/                  # Mentor Connect decks, trajectory charts & speaker guides
+│   ├── ARCHITECTURE_DOCUMENT.md
+│   ├── NephroPulse_Architecture_Document.html
+│   ├── NephroPulse_Presentation.pptx
+│   └── generate_ppt.py
+├── models/artifacts/           # Trained XGBoost/calibrated models & JSON reports
 ├── src/
-│   ├── agents/
-│   │   └── lab_trend_agent.py         # CKD-EPI 2021 calculator, KDIGO staging & Theil-Sen slope engine
-│   ├── ingestion/
-│   │   ├── clean_kaggle_seed.py       # Audits & restores physiological creatinine via inverse CKD-EPI 2021
-│   │   └── synthetic_generator.py     # Generates 1,000-patient longitudinal labs & pharmacy claims
-│   ├── models/                        # KFRE baseline, XGBoost risk model, SHAP & MLflow (Week 2)
-│   └── backend/                       # FastAPI HIL REST/WebSocket API & DB layer (Week 3)
-├── tests/
-│   └── unit/
-│       ├── test_lab_trend.py          # 30 tests: NEJM CKD-EPI vectors, KDIGO boundaries, slopes
-│       └── test_synthetic_generator.py# 3 tests: schema, clinical bounds & cohort slope validation
-├── .gitignore
-├── requirements.txt
-└── README.md
+│   ├── agents/                 # Lab-trend, feature-selection & guardrail agents
+│   ├── backend/                # FastAPI app, ORM models, auth/OTP & API routes
+│   ├── frontend/               # React + TypeScript + Vite web application
+│   ├── ingestion/              # Seed cleaner, synthetic generator & Kafka producer
+│   └── models/                 # KFRE baseline, XGBoost, SHAP & MLflow registry
+├── tests/                      # Unit & integration test suites (54 tests)
+├── .env.example                # Environment variable template
+└── requirements.txt
 ```
 
 ---
 
-## 5. Quickstart (Windows PowerShell)
+## 7. Run Locally
 
-```powershell
-# 1. Install dependencies
-python -m pip install -r requirements.txt pyarrow
-
-# 2. Audit & clean the raw Kaggle CKD seed (restores physiological Serum Creatinine)
-python -m src.ingestion.clean_kaggle_seed
-
-# 3. Generate the 1,000-patient longitudinal cohort (4,471 lab visits, 770 Rx claims)
-python -m src.ingestion.synthetic_generator
-
-# 4. Run all unit tests (33/33 passing)
-python -m pytest tests/unit -v
+### Backend (FastAPI)
+```bash
+pip install -r requirements.txt
+uvicorn src.backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
+API docs: `http://127.0.0.1:8000/docs` · Health: `http://127.0.0.1:8000/health`
 
-### Live Demo Check (Detecting a Stage 2 Silent Rapid Progressor)
+### Frontend (Vite Dev Server)
+```bash
+cd src/frontend
+npm install
+npm run dev
+```
+Open `http://127.0.0.1:5173` (proxies `/api` and `/health` to `http://127.0.0.1:8000`).
 
-```powershell
-python -c "import pandas as pd; from src.agents.lab_trend_agent import assess_patient_trend; pts = pd.read_parquet('data/raw/patients.parquet'); labs = pd.read_parquet('data/raw/longitudinal_labs.parquet'); p = pts[pts['patient_id']=='NP-PT-00077'].iloc[0]; p_labs = labs[labs['patient_id']=='NP-PT-00077'][['measurement_date','serum_creatinine','uacr']].to_dict('records'); print(assess_patient_trend('NP-PT-00077', int(p['age']), bool(p['is_female']), p_labs).model_dump_json(indent=2))"
+### Run Automated Tests & Frontend Build
+```bash
+pytest tests -q
+cd src/frontend && npm run build
 ```
 
 ---
 
-## 6. Stage 2 Weekly Delivery Roadmap
+## 8. Environment Variables (`.env.example`)
 
-- **Week 1 (Dec 4 — Complete):** Race-free CKD-EPI 2021 & Theil-Sen Lab-Trend Agent, Kaggle clinical data repair, 1,000-patient longitudinal cohort generator, and 33 passing unit tests.
-- **Week 2 (Dec 11):** Tangri 4-variable KFRE baseline vs. XGBoost time-to-event risk model, MLflow experiment tracking, TreeSHAP attributions, and demographic fairness checks.
-- **Week 3 (Dec 18):** Dockerized Kafka lab stream + PostgreSQL, LangGraph feature selection & KDIGO RAG guardrails, and FastAPI HIL endpoints.
-- **Week 4 (Dec 24 – Dec 31):** React/TypeScript Nurse HIL Workbench, tamper-evident audit log, `TMP-AD-AD-5-002` Architecture Document, and Final Pitch Deck.
+| Variable | Purpose |
+|---|---|
+| `JWT_SECRET` | Secret key for HS256 clinician session tokens (set strongly in production) |
+| `DATABASE_URL` | Optional PostgreSQL connection string (defaults to local SQLite) |
+| `BREVO_API_KEY` | Brevo Transactional HTTPS API key for real OTP emails (recommended on Render) |
+| `BREVO_SENDER_EMAIL` | Verified sender email address in Brevo |
+| `BREVO_SENDER_NAME` | Sender display name (default: `NephroPulse`) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL`, `SMTP_APP_PASSWORD` | Optional SMTP fallback |
+| `VITE_API_BASE_URL` | Frontend env var pointing Vercel to `https://nephropulse-api.onrender.com` |
+
+---
+
+## 9. Compliance Disclaimer
+
+NephroPulse is a **clinical decision-support prototype** evaluated on a **synthetic CKD cohort**. It is non-diagnostic and requires licensed clinician review for any patient care decision.
