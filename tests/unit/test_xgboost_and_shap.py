@@ -58,7 +58,7 @@ class TestXGBoostAndExplainability:
             df_meta=test_meta,
             y_true=test_meta["target_rapid_progressor"].to_numpy(),
             y_prob=test_meta["xgb_risk_prob"].to_numpy(),
-            threshold=0.35,
+            threshold=0.20,
         )
 
         assert "Female" in fairness["sex_subgroups"]

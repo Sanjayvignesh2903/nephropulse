@@ -19,32 +19,59 @@ def save_model_artifacts(
     model: Any,
     benchmark_report: Dict[str, Any],
     fairness_report: Optional[Dict[str, Any]] = None,
+    calibrated_model: Optional[Any] = None,
     artifact_dir: str = "models/artifacts",
 ) -> Path:
-    """Persists the trained XGBoost model and JSON benchmark/fairness reports locally."""
+    """Persists the trained XGBoost model, calibrated wrapper, and JSON reports locally."""
     out_dir = ensure_artifact_dir(artifact_dir)
 
-    model_path = out_dir / "xgboost_ckd_model.joblib"
-    joblib.dump(model, model_path)
+    joblib.dump(model, out_dir / "xgboost_ckd_model.joblib")
+    if calibrated_model is not None:
+        joblib.dump(calibrated_model, out_dir / "calibrated_ckd_model.joblib")
 
-    report_path = out_dir / "benchmark_report.json"
-    with open(report_path, "w", encoding="utf-8") as f:
+    with open(out_dir / "benchmark_report.json", "w", encoding="utf-8") as f:
         json.dump(benchmark_report, f, indent=2)
 
     if fairness_report is not None:
-        fairness_path = out_dir / "fairness_report.json"
-        with open(fairness_path, "w", encoding="utf-8") as f:
+        with open(out_dir / "fairness_report.json", "w", encoding="utf-8") as f:
             json.dump(fairness_report, f, indent=2)
 
     return out_dir
 
 
-def load_trained_model(model_path: str = "models/artifacts/xgboost_ckd_model.joblib") -> Any:
-    """Loads a persisted XGBoost risk model."""
+_MODEL_CACHE: Dict[str, Any] = {}
+
+
+def load_trained_model(
+    model_path: str = "models/artifacts/xgboost_ckd_model.joblib",
+    use_cache: bool = True,
+) -> Any:
+    """Loads the persisted base XGBoost risk model (used for TreeSHAP & fallback)."""
+    if use_cache and model_path in _MODEL_CACHE:
+        return _MODEL_CACHE[model_path]
     path = Path(model_path)
     if not path.exists():
         raise FileNotFoundError(f"Model artifact not found at {path}. Run xgboost_risk training first.")
-    return joblib.load(path)
+    loaded = joblib.load(path)
+    if use_cache:
+        _MODEL_CACHE[model_path] = loaded
+    return loaded
+
+
+def load_calibrated_model(
+    model_path: str = "models/artifacts/calibrated_ckd_model.joblib",
+    use_cache: bool = True,
+) -> Any:
+    """Loads the calibrated probability model if present, falling back to base XGBoost."""
+    if use_cache and model_path in _MODEL_CACHE:
+        return _MODEL_CACHE[model_path]
+    path = Path(model_path)
+    if path.exists():
+        loaded = joblib.load(path)
+        if use_cache:
+            _MODEL_CACHE[model_path] = loaded
+        return loaded
+    return load_trained_model(use_cache=use_cache)
 
 
 def log_mlflow_benchmark(
@@ -60,25 +87,21 @@ def log_mlflow_benchmark(
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment_name)
 
-    with mlflow.start_run(run_name="xgboost-vs-4var-kfre") as run:
+    with mlflow.start_run(run_name="calibrated-xgboost-vs-4var-kfre") as run:
         mlflow.log_params(params)
 
-        # Log XGBoost metrics
         for k, v in xgb_metrics.items():
             if isinstance(v, (int, float)):
                 mlflow.log_metric(f"xgb_{k}", float(v))
 
-        # Log KFRE baseline metrics on the exact same holdout split
         for k, v in kfre_metrics.items():
             if isinstance(v, (int, float)):
                 mlflow.log_metric(f"kfre_{k}", float(v))
 
-        # Log relative lifts
         mlflow.log_metric("lift_roc_auc", float(xgb_metrics["roc_auc"] - kfre_metrics["roc_auc"]))
         mlflow.log_metric("lift_pr_auc", float(xgb_metrics["pr_auc"] - kfre_metrics["pr_auc"]))
         mlflow.log_metric("lift_early_stage_recall", float(xgb_metrics["early_stage_recall"] - kfre_metrics["early_stage_recall"]))
 
-        # Log local artifact directory
         art_path = Path(artifact_dir)
         if art_path.exists():
             mlflow.log_artifacts(str(art_path))

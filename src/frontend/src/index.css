@@ -1,0 +1,340 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Core Flat Clinical Tokens */
+  --navy-ink: #0B1E33;
+  --navy-brand: #052659;
+  --navy-hover: #0A367A;
+  --steel-blue: #5483B3;
+  --slate-blue: #7DA0CA;
+  --ice-blue: #C1E8FF;
+  --accent-teal: #0D9488;
+  --accent-teal-hover: #0F766E;
+
+  /* Flat High-Separation Surfaces */
+  --canvas-start: #B7D6F0;
+  --canvas-end: #B7D6F0;
+  --card-bg: #FFFFFF;
+  --card-border: #CBD5E1;
+  --card-shadow: 0 2px 8px rgba(11, 30, 51, 0.10);
+  --card-shadow-hover: 0 4px 12px rgba(11, 30, 51, 0.14);
+  --well-bg: #F1F7FD;
+  --well-border: #E2E8F0;
+  --input-bg: #F1F7FD;
+  --input-border: #94A3B8;
+
+  /* Typography Ink */
+  --body-ink: #334155;
+  --muted-ink: #475569;
+
+  /* Clinical Alerts Only */
+  --signal-crimson: #E11D48;
+  --crimson-tint: #FFF1F2;
+  --crimson-border: #FECDD3;
+  --warm-amber: #D97706;
+  --amber-tint: #FFFBEB;
+  --amber-border: #FDE68A;
+  --clinical-emerald: #0D9488;
+  --emerald-tint: #F0FDFA;
+
+  /* Motion */
+  --np-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Unified Minimal Rounded Arrowhead Cursor (applied consistently everywhere) */
+  --np-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'%3E%3Cpath d='M5 3.5 L19.5 13 C20.4 13.6 20 15 18.9 15 L14 15.2 C12.4 15.3 11.1 16 10.2 17.3 L8.2 20.1 C7.5 21.1 6 20.6 5.9 19.4 L4.4 4.6 C4.3 3.6 4.5 3.2 5 3.5 Z' fill='%230B1E33' stroke='%23FFFFFF' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, auto;
+  --np-cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'%3E%3Cpath d='M5 3.5 L19.5 13 C20.4 13.6 20 15 18.9 15 L14 15.2 C12.4 15.3 11.1 16 10.2 17.3 L8.2 20.1 C7.5 21.1 6 20.6 5.9 19.4 L4.4 4.6 C4.3 3.6 4.5 3.2 5 3.5 Z' fill='%230D9488' stroke='%23FFFFFF' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, pointer;
+}
+
+/* Thin, Minimal Color-Matched Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #7AA6CC #B7D6F0;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #7AA6CC;
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #052659;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@layer base {
+  html {
+    font-family: 'Prompt', 'Inter Variable', 'Inter', system-ui, sans-serif;
+    color: var(--body-ink);
+    background-color: var(--canvas-start);
+    scroll-behavior: smooth;
+    cursor: var(--np-cursor);
+  }
+
+  body {
+    min-height: 100vh;
+    color: var(--body-ink);
+    background-color: #B7D6F0;
+    font-size: 14px;
+    line-height: 1.5;
+    cursor: var(--np-cursor);
+  }
+
+  /* Apply unified custom cursor consistently across all UI elements */
+  *,
+  *::before,
+  *::after {
+    cursor: inherit;
+  }
+
+  a,
+  a *,
+  button:not(:disabled),
+  button:not(:disabled) *,
+  summary,
+  select:not(:disabled),
+  [role="button"],
+  [role="button"] *,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: var(--np-cursor-pointer);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not(:disabled),
+  textarea:not(:disabled) {
+    cursor: text;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Flat, crisp form fields */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    background-color: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 12px;
+    color: var(--navy-ink);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):focus,
+  select:focus,
+  textarea:focus {
+    background-color: #FFFFFF;
+    border-color: var(--accent-teal);
+    outline: none;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-teal);
+    outline-offset: 2px;
+  }
+}
+
+/* Flat Top Header Surfaces */
+.np-liquid-glass {
+  background-color: #FFFFFF;
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+
+/* Flat Inner Wells */
+.np-well {
+  background-color: var(--well-bg);
+  border: 1px solid var(--well-border);
+}
+
+/* Modern Curved Flat Card System (20px radius, 1px border, single shadow level) */
+.np-interactive-card {
+  position: relative;
+  background-color: #FFFFFF;
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+  transition:
+    transform 150ms var(--np-ease),
+    box-shadow 150ms var(--np-ease),
+    border-color 150ms var(--np-ease);
+}
+
+.np-card-clickable:hover,
+.np-card-clickable:focus-visible {
+  transform: translateY(-2px);
+  border-color: #94A3B8;
+  box-shadow: var(--card-shadow-hover);
+}
+
+.np-card-clickable:active {
+  transform: translateY(0);
+}
+
+/* Static cards stay completely still on hover */
+.np-card-elevated:hover,
+.np-card-static:hover {
+  transform: none;
+}
+
+/* Skeleton Shimmer */
+@keyframes npShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.np-skeleton {
+  background: linear-gradient(90deg, #E2E8F0 0%, #F1F5F9 50%, #E2E8F0 100%);
+  background-size: 200% 100%;
+  animation: npShimmer 1.4s infinite linear;
+}
+
+/* Subtle entrance & feedback keyframes (no looping pulses or glows) */
+@keyframes npFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes npRouteEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes npToastEnter {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes npToastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes flashHighlight {
+  0% {
+    background-color: rgba(13, 148, 136, 0.14);
+    border-radius: 4px;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.np-cascade-item {
+  animation: npFadeSlideUp 220ms var(--np-ease) both;
+}
+
+.np-route-enter {
+  animation: npRouteEnter 160ms var(--np-ease) both;
+}
+
+.np-toast-enter {
+  animation: npToastEnter 180ms var(--np-ease) both;
+}
+
+.np-toast-progress {
+  transform-origin: left;
+  animation: npToastProgress 4500ms linear forwards;
+}
+
+.np-risk-bar {
+  transform-origin: left;
+}
+
+.flash-value {
+  animation: flashHighlight 1.4s var(--np-ease);
+}
+
+/* Smooth CSS Grid Accordion */
+.np-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 180ms var(--np-ease),
+    opacity 160ms var(--np-ease);
+}
+
+.np-accordion[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.np-accordion-inner {
+  overflow: hidden;
+}
+
+/* Flat Silent Indicator Tag */
+.np-silent-ribbon {
+  background-color: #F0FDFA;
+  color: #0F766E;
+  border: 1px solid #99F6E4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .np-interactive-card,
+  .np-accordion {
+    transition: none !important;
+  }
+
+  .np-card-clickable:hover,
+  .np-card-clickable:focus-visible,
+  .np-card-clickable:active {
+    transform: none !important;
+  }
+
+  .np-cascade-item,
+  .np-route-enter,
+  .np-toast-enter,
+  .np-toast-progress,
+  .np-skeleton,
+  .flash-value {
+    animation: none !important;
+  }
+}

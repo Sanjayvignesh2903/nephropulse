@@ -24,6 +24,11 @@ xgboost:
   eval_metric: "aucpr"
   random_state: 42
 
+calibration:
+  enabled: true
+  method: "sigmoid"
+  cv_folds: 5
+
 thresholds:
-  high_risk_prob: 0.35  # Screening threshold prioritizing early Stage 1-2 recall for Nurse HIL triage
+  high_risk_prob: 0.20  # Calibrated screening threshold balancing Stage 1-2 recall & precision
   kfre_5yr_referral_cutoff: 0.03  # 3% 5-year KFRE referral tier

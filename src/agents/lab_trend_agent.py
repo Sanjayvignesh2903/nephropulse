@@ -88,6 +88,7 @@ class PatientTrendReport(BaseModel):
     longitudinal_metrics: Optional[LongitudinalSlopeResult] = None
     progression_category: ProgressionCategory
     is_rapid_progressor: bool = Field(False, description="Flagged if eGFR decline > 5.0 mL/min/1.73m²/year per KDIGO")
+    acute_scr_spike: bool = Field(False, description="KDIGO AKI signal: Scr rise >= 0.3 mg/dL or >= 1.5x prior reading")
     kdigo_composite_risk: str = Field("LOW", description="LOW, MODERATE, HIGH, VERY_HIGH based on G and A stages")
     clinical_alert_summary: str
 
@@ -285,6 +286,14 @@ def assess_patient_trend(
 
     slope_metrics = compute_longitudinal_slopes(measurements)
 
+    # KDIGO AKI screening: sudden Scr rise >= 0.3 mg/dL or >= 1.5x from previous measurement
+    acute_spike = False
+    if len(measurements) >= 2:
+        prev_scr = measurements[-2].serum_creatinine
+        curr_scr = latest.serum_creatinine
+        if (curr_scr - prev_scr) >= 0.30 or (prev_scr > 0 and (curr_scr / prev_scr) >= 1.50):
+            acute_spike = True
+
     # Classify progression category
     is_rapid = False
     if slope_metrics is None:
@@ -330,6 +339,7 @@ def assess_patient_trend(
         longitudinal_metrics=slope_metrics,
         progression_category=prog_cat,
         is_rapid_progressor=is_rapid,
+        acute_scr_spike=acute_spike,
         kdigo_composite_risk=composite_risk,
         clinical_alert_summary=summary
     )
