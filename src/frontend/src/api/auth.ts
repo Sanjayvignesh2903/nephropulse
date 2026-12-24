@@ -1,4 +1,4 @@
-import { ApiError } from './client'
+import { ApiError, buildApiUrl } from './client'
 
 export interface ClinicianProfile {
   clinician_id: string
@@ -48,7 +48,7 @@ async function authFetch<T>(url: string, init?: RequestInit): Promise<T> {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   }
-  const response = await fetch(url, { ...init, headers })
+  const response = await fetch(buildApiUrl(url), { ...init, headers })
   if (!response.ok) {
     let message = `Request failed (${response.status})`
     try {

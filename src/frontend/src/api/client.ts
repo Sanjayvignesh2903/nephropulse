@@ -43,6 +43,14 @@ function formatDetail(detail: unknown): string {
   return 'Request failed'
 }
 
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+
+export function buildApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return `${API_BASE_URL}${normalizedPath}`
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   let token: string | null = null
@@ -52,7 +60,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     token = null
   }
   try {
-    response = await fetch(path, {
+    response = await fetch(buildApiUrl(path), {
       ...init,
       headers: {
         Accept: 'application/json',
